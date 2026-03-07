@@ -1,0 +1,45 @@
+name: Sync Upstream and Flatten Bucket
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 */6 * * *"   # 每6小时同步一次
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Add upstream
+        run: |
+          git remote add upstream https://github.com/abgox/abyss.git
+          git fetch upstream
+
+      - name: Create flattened branch
+        run: |
+          git checkout -B flattened upstream/main
+
+      - name: Flatten bucket
+        run: |
+          if [ -d bucket ]; then
+            find bucket -type f -name "*.json" -exec mv {} bucket/ \;
+            find bucket -mindepth 1 -type d -empty -delete
+          fi
+
+      - name: Commit changes
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+
+          git add -A
+
+          git commit -m "sync upstream and flatten bucket" || echo "No changes"
+
+      - name: Push branch
+        run: |
+          git push origin flattened --force
